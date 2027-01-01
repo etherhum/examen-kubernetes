@@ -22,6 +22,16 @@ check() {
 equals() {
   if [ "$2" = "$3" ]; then echo "  OK     $1"; else echo "  ECHEC  $1 (attendu : $2, obtenu : $3)"; fi
 }
+# eventually <description> <attendu> <fonction> : réessaie pendant 90 s au plus
+eventually() {
+  local value
+  for _ in {1..30}; do
+    value="$("$3")"
+    [ "$value" = "$2" ] && break
+    sleep 3
+  done
+  equals "$1" "$2" "$value"
+}
 forward() {
   kubectl --context "$CONTEXT" port-forward -n "$1" "$2" "$3" >/dev/null 2>&1 &
   FORWARDS+=($!)
@@ -67,12 +77,21 @@ core() {
   equals "PVC de la base liés" 3 "$(k get pvc -n db -o json | jq '[.items[]|select(.status.phase=="Bound")]|length')"
 }
 
+scraped_pods() {
+  curl -s "$PROM/api/v1/query" --data-urlencode \
+    'query=count(up{namespace="todolist",service="backend",pod_name!=""} == 1)' |
+    jq -r '.data.result[0].value[1]'
+}
+loaded_alerts() {
+  curl -s "$PROM/api/v1/rules" |
+    jq '[.data.groups[]|select(.name=="backend.rules").rules[]|select(.health=="ok")]|length'
+}
+
 monitoring() {
   echo "Phase 2 - Observabilité"
-  equals "Pods backend scrapés par Prometheus" 2 \
-    "$(curl -s "$PROM/api/v1/query" --data-urlencode 'query=count(up{namespace="todolist",service="backend",pod_name!=""} == 1)' | jq -r '.data.result[0].value[1]')"
-  equals "Alertes chargées" 5 \
-    "$(curl -s "$PROM/api/v1/rules" | jq '[.data.groups[]|select(.name=="backend.rules").rules[]|select(.health=="ok")]|length')"
+  # Juste après un déploiement, Prometheus met jusqu'à une minute à charger sa configuration
+  eventually "Pods backend scrapés par Prometheus" 2 scraped_pods
+  eventually "Alertes chargées" 5 loaded_alerts
   local password
   password="$(k get secret grafana-admin -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d)"
   equals "Dashboard présent dans Grafana" "Exam Kubernetes - Backend Metrics" \
