@@ -20,5 +20,7 @@ variable "chart_versions" {
     vault                 = "0.35.0"
     cert_manager          = "v1.22.0"
     ingress_nginx         = "4.15.1"
+    opensearch            = "3.11.0"
+    opensearch_dashboards = "3.10.0"
   }
 }

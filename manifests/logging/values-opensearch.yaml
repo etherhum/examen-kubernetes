@@ -1,0 +1,31 @@
+# D'après resources/values-opensearch.yaml, avec les clés du chart 3.x :
+# javaOpts, service.ports et bootstrap.memoryLock n'existent pas et étaient ignorées.
+clusterName: opensearch-cluster
+singleNode: true
+replicas: 1
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+
+opensearchJavaOpts: "-Xms512m -Xmx512m"
+
+# Sécurité désactivée (cluster local) : l'installation de la configuration de démo,
+# qui exigerait un mot de passe admin, n'a pas lieu d'être.
+extraEnvs:
+  - name: DISABLE_INSTALL_DEMO_CONFIG
+    value: "true"
+
+config:
+  opensearch.yml: |-
+    cluster.name: opensearch-cluster
+    network.host: 0.0.0.0
+    plugins.security.disabled: true
