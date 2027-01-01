@@ -1,0 +1,12 @@
+# Permet au secrets engine Kubernetes de Vault d'émettre des jetons temporaires,
+# uniquement pour le ServiceAccount "todolist".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vault-token-creator
+  namespace: todolist
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["todolist"]
+    verbs: ["create"]
