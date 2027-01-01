@@ -49,9 +49,9 @@ spec:
               ALTER USER ${COCKROACH_USER} WITH PASSWORD '${COCKROACH_PASSWORD}';
               GRANT CONNECT, CREATE ON DATABASE ${COCKROACH_DATABASE} TO ${COCKROACH_USER};
 
-              -- Compte de Vault : peut créer des rôles, sans être administrateur
+              -- Compte de Vault : peut créer des rôles avec mot de passe, sans être administrateur
               CREATE USER IF NOT EXISTS ${VAULT_DB_USER};
-              ALTER USER ${VAULT_DB_USER} WITH CREATEROLE PASSWORD '${VAULT_DB_PASSWORD}';
+              ALTER USER ${VAULT_DB_USER} WITH CREATEROLE CREATELOGIN PASSWORD '${VAULT_DB_PASSWORD}';
               SQL
           resources: &resources
             requests:

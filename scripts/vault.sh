@@ -20,4 +20,10 @@ for _ in {1..30}; do
   sleep 1
 done
 
+# Passés par l'environnement : rien n'est écrit sur disque
+read_secret() { kc get secret "$1" -n db -o jsonpath="{.data.$2}" | base64 -d; }
+TF_VAR_db_admin_password="$(read_secret cockroachdb-vault VAULT_DB_PASSWORD)"
+TF_VAR_db_ca="$(read_secret cockroachdb-node 'ca\.crt')"
+export TF_VAR_db_admin_password TF_VAR_db_ca
+
 ./scripts/terraform.sh 02-vault "$@"
