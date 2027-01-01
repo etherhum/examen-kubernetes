@@ -1,0 +1,16 @@
+# Émetteur de certificats adossé au moteur PKI de Vault
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: vault-pki
+  namespace: todolist
+spec:
+  vault:
+    server: http://vault.vault.svc.cluster.local:8200
+    path: pki/sign/app-localhost
+    auth:
+      kubernetes:
+        role: cert-manager
+        mountPath: /v1/auth/kubernetes
+        serviceAccountRef:
+          name: vault-issuer

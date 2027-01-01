@@ -9,12 +9,13 @@ spec:
   commonName: app.localhost
   dnsNames:
     - app.localhost
-  duration: 2160h # 90 jours
-  renewBefore: 360h # 15 jours
+  duration: 720h # 30 jours, maximum accepté par le rôle Vault
+  renewBefore: 240h # 10 jours
   privateKey:
     algorithm: ECDSA
     size: 256
     rotationPolicy: Always
   issuerRef:
-    name: selfsigned
+    # Signé par la CA de Vault (bonus PKI)
+    name: vault-pki
     kind: Issuer
