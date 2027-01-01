@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: todolist
+  labels:
+    app: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    # Le nom "http" est utilisé par le ServiceMonitor
+    - name: http
+      port: 8000
+      targetPort: http
