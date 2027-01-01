@@ -4,7 +4,7 @@ export PROFILE
 KUBECTL := kubectl --context $(PROFILE)
 
 .DEFAULT_GOAL := help
-.PHONY: help cluster images key platform app status destroy
+.PHONY: help cluster images key platform vault app status destroy
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -20,6 +20,9 @@ key: ## Installe la clé de déchiffrement Sealed Secrets dans le cluster
 
 platform: ## Couche 1 : namespaces, opérateurs et charts Helm
 	./scripts/terraform.sh 01-platform
+
+vault: ## Couche 2 : configuration de Vault
+	./scripts/vault.sh
 
 app: ## Couche 3 : application
 	./scripts/terraform.sh 03-app

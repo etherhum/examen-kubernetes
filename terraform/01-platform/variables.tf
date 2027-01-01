@@ -17,5 +17,6 @@ variable "chart_versions" {
   default = {
     sealed_secrets        = "2.22.0"
     kube_prometheus_stack = "97.3.1"
+    vault                 = "0.35.0"
   }
 }

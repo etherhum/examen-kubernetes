@@ -1,0 +1,22 @@
+# Mode dev demandé par le sujet : Vault est initialisé et déverrouillé au démarrage,
+# token root = "root". Tout est en mémoire : si le pod redémarre, relancer
+# `make vault` pour recréer la configuration.
+server:
+  dev:
+    enabled: true
+  # Donne à Vault le droit de vérifier les jetons des ServiceAccounts (TokenReview)
+  authDelegator:
+    enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+ui:
+  enabled: true
+
+# L'injecteur de sidecars n'est pas utilisé
+injector:
+  enabled: false
