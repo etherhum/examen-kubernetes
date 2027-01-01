@@ -1,0 +1,136 @@
+# Prépare la base en trois étapes : base et comptes, table items, droits de Vault.
+# Chaque étape est idempotente : le Job peut être relancé sans risque.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cockroachdb-init
+  namespace: db
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: cockroachdb-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      initContainers:
+        - name: create-database
+          image: cockroachdb/cockroach:v24.1.34
+          envFrom:
+            - secretRef:
+                name: cockroachdb-app
+            - secretRef:
+                name: cockroachdb-vault
+          command: ["/bin/bash", "-euc"]
+          args:
+            - |
+              # --user et --database explicites : le client lit aussi COCKROACH_USER et
+              # COCKROACH_DATABASE, et se connecterait sinon avec le compte applicatif.
+              sql() {
+                cockroach sql --certs-dir=/certs --host=cockroachdb-public \
+                  --user=root --database=defaultdb "$@"
+              }
+              for attempt in {1..20}; do
+                sql -e 'SELECT 1' >/dev/null && break
+                echo "En attente de CockroachDB ($attempt/20)..."
+                sleep 3
+              done
+              sql <<SQL
+              CREATE DATABASE IF NOT EXISTS ${COCKROACH_DATABASE};
+
+              -- Par défaut, SERIAL produit des identifiants sur 64 bits, trop grands pour
+              -- les nombres JavaScript : le frontend modifierait ou supprimerait le mauvais
+              -- item. Une séquence classique (1, 2, 3...) évite le problème.
+              ALTER DATABASE ${COCKROACH_DATABASE} SET serial_normalization = 'sql_sequence';
+
+              -- Compte de l'application
+              CREATE USER IF NOT EXISTS ${COCKROACH_USER};
+              ALTER USER ${COCKROACH_USER} WITH PASSWORD '${COCKROACH_PASSWORD}';
+              GRANT CONNECT, CREATE ON DATABASE ${COCKROACH_DATABASE} TO ${COCKROACH_USER};
+
+              -- Compte de Vault : peut créer des rôles, sans être administrateur
+              CREATE USER IF NOT EXISTS ${VAULT_DB_USER};
+              ALTER USER ${VAULT_DB_USER} WITH CREATEROLE PASSWORD '${VAULT_DB_PASSWORD}';
+              SQL
+          resources: &resources
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts: &certs
+            - name: certs
+              mountPath: /certs
+        # Script fourni par le sujet, exécuté avec le compte de l'application
+        - name: create-table
+          image: exam-kubernetes-backend:1.0.0
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/scripts/init_db.py"]
+          env:
+            - name: DB_HOST
+              value: cockroachdb-public
+            - name: DB_PORT
+              value: "26257"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: cockroachdb-app
+                  key: COCKROACH_DATABASE
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cockroachdb-app
+                  key: COCKROACH_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cockroachdb-app
+                  key: COCKROACH_PASSWORD
+          resources: *resources
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      containers:
+        # Vault ne peut transmettre que la lecture : c'est le seul droit qu'il reçoit,
+        # avec l'option permettant de l'accorder aux comptes temporaires.
+        - name: grant-vault
+          image: cockroachdb/cockroach:v24.1.34
+          envFrom:
+            - secretRef:
+                name: cockroachdb-app
+            - secretRef:
+                name: cockroachdb-vault
+          command: ["/bin/bash", "-euc"]
+          args:
+            - |
+              cockroach sql --certs-dir=/certs --host=cockroachdb-public \
+                --user=root --database="${COCKROACH_DATABASE}" <<SQL
+              GRANT CONNECT ON DATABASE ${COCKROACH_DATABASE} TO ${VAULT_DB_USER} WITH GRANT OPTION;
+              GRANT USAGE ON SCHEMA public TO ${VAULT_DB_USER} WITH GRANT OPTION;
+              GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${VAULT_DB_USER} WITH GRANT OPTION;
+              SQL
+          resources: *resources
+          volumeMounts: *certs
+      volumes:
+        # Certificat client root, généré par l'opérateur
+        - name: certs
+          projected:
+            defaultMode: 0400
+            sources:
+              - secret:
+                  name: cockroachdb-node
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - secret:
+                  name: cockroachdb-root
+                  items:
+                    - key: tls.crt
+                      path: client.root.crt
+                    - key: tls.key
+                      path: client.root.key
+        - name: scripts
+          configMap:
+            name: init-db-script

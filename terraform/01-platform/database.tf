@@ -36,3 +36,36 @@ resource "kubectl_manifest" "crdb_cluster" {
   depends_on = [kubectl_manifest.crdb_operator, kubectl_manifest.namespace]
 }
 
+# Le script du sujet reste dans resources/ : il est monté dans le Job, sans copie.
+resource "kubectl_manifest" "init_db_script" {
+  yaml_body = yamlencode({
+    apiVersion = "v1"
+    kind       = "ConfigMap"
+    metadata   = { name = "init-db-script", namespace = "db" }
+    data       = { "init_db.py" = file("${path.module}/../../resources/init_db.py") }
+  })
+
+  depends_on = [kubectl_manifest.namespace]
+}
+
+resource "kubectl_manifest" "database_init" {
+  yaml_body = file("${local.manifests}/database/init-job.yaml")
+  force_new = true # un Job est immuable : toute modification le recrée
+
+  wait_for {
+    condition {
+      type   = "Complete"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "3m"
+  }
+
+  depends_on = [
+    kubectl_manifest.crdb_cluster,
+    kubectl_manifest.database_secrets,
+    kubectl_manifest.init_db_script,
+  ]
+}
