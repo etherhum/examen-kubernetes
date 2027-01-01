@@ -9,3 +9,12 @@ variable "kube_context" {
   type        = string
   default     = "examen-k8s"
 }
+
+# Versions figées pour que le déploiement soit reproductible.
+variable "chart_versions" {
+  description = "Versions des charts Helm."
+  type        = map(string)
+  default = {
+    sealed_secrets = "2.22.0"
+  }
+}

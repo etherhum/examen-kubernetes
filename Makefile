@@ -4,7 +4,7 @@ export PROFILE
 KUBECTL := kubectl --context $(PROFILE)
 
 .DEFAULT_GOAL := help
-.PHONY: help cluster images platform app status destroy
+.PHONY: help cluster images key platform app status destroy
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -14,6 +14,9 @@ cluster: ## Crée le cluster Minikube dédié
 
 images: ## Construit les images et les charge dans Minikube
 	./scripts/images.sh
+
+key: ## Installe la clé de déchiffrement Sealed Secrets dans le cluster
+	./scripts/sealed-key.sh
 
 platform: ## Couche 1 : namespaces, opérateurs et charts Helm
 	./scripts/terraform.sh 01-platform
