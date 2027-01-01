@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: todolist
+  namespace: todolist
+spec:
+  ingressClassName: nginx
+  # Avec un bloc tls, ingress-nginx redirige aussi HTTP vers HTTPS
+  tls:
+    - hosts:
+        - app.localhost
+      secretName: app-localhost-tls
+  rules:
+    - host: app.localhost
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http

@@ -19,5 +19,6 @@ variable "chart_versions" {
     kube_prometheus_stack = "97.3.1"
     vault                 = "0.35.0"
     cert_manager          = "v1.22.0"
+    ingress_nginx         = "4.15.1"
   }
 }
