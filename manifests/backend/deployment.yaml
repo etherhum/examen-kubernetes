@@ -27,6 +27,9 @@ spec:
         - name: backend
           image: exam-kubernetes-backend:1.0.0
           imagePullPolicy: IfNotPresent
+          # Commande de l'image, avec en plus une date dans les logs (voir backend-logging)
+          command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+          args: ["--log-config", "/etc/uvicorn/log_config.json"]
           ports:
             - name: http
               containerPort: 8000
@@ -69,6 +72,12 @@ spec:
             # Nécessaire à `kubectl cp` et aux fichiers temporaires Python
             - name: tmp
               mountPath: /tmp
+            - name: logging
+              mountPath: /etc/uvicorn
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: logging
+          configMap:
+            name: backend-logging

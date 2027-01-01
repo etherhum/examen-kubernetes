@@ -1,0 +1,104 @@
+# D'après resources/values-fluentbit.yaml, adapté au chart actuel :
+# - extraConfigMaps n'existe pas : les parsers sont dans fluent-bit-custom-parsers.yaml
+# - volumes / volumeMounts remplaçaient le montage de la configuration elle-même :
+#   les valeurs par défaut du chart montent déjà /var/log
+# - multiline.parser cri : Minikube utilise containerd, dont les lignes de log ont un préfixe
+
+# Un pod par nœud, y compris sur les nœuds avec des taints
+kind: DaemonSet
+tolerations:
+  - operator: Exists
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+extraVolumes:
+  - name: custom-parsers
+    configMap:
+      name: fluent-bit-custom-parsers
+
+extraVolumeMounts:
+  - name: custom-parsers
+    mountPath: /fluent-bit/etc/custom_parsers.conf
+    subPath: custom_parsers.conf
+
+config:
+  service: |
+    [SERVICE]
+        Flush         1
+        Daemon        Off
+        Log_Level     info
+        HTTP_Server   On
+        HTTP_Listen   0.0.0.0
+        HTTP_Port     2020
+        Health_Check  On
+        Parsers_File  /fluent-bit/etc/parsers.conf
+        Parsers_File  /fluent-bit/etc/custom_parsers.conf
+
+  # Seuls les logs du namespace todolist sont lus. Refresh_Interval : délai avant de
+  # découvrir les logs d'un nouveau pod (60 s par défaut).
+  inputs: |
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*_todolist_*.log
+        multiline.parser  docker, cri
+        Tag               kube.*
+        DB                /var/log/flb_kube.db
+        Refresh_Interval  10
+        Mem_Buf_Limit     50MB
+        Skip_Long_Lines   On
+
+  filters: |
+    # Ajoute le pod, le namespace, le conteneur et les labels
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Merge_Log           On
+        Keep_Log            Off
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+
+    # Un tag par application, pour lui appliquer le bon parser
+    [FILTER]
+        Name                rewrite_tag
+        Match               kube.*
+        Rule                $kubernetes['container_name'] ^backend$  todolist.backend  false
+        Rule                $kubernetes['container_name'] ^frontend$ todolist.frontend false
+
+    [FILTER]
+        Name                parser
+        Match               todolist.backend
+        Key_Name            log
+        Parser              uvicorn_access
+        Reserve_Data        On
+        Preserve_Key        On
+
+    [FILTER]
+        Name                parser
+        Match               todolist.frontend
+        Key_Name            log
+        Parser              nginx_access
+        Reserve_Data        On
+        Preserve_Key        On
+
+    [FILTER]
+        Name                modify
+        Match               todolist.*
+        Add                 cluster  minikube
+
+  # Un index par jour : todolist-AAAA.MM.JJ
+  outputs: |
+    [OUTPUT]
+        Name                opensearch
+        Match               todolist.*
+        Host                opensearch-cluster-master.logging.svc.cluster.local
+        Port                9200
+        Logstash_Format     On
+        Logstash_Prefix     todolist
+        Replace_Dots        On
+        Suppress_Type_Name  On
+        Retry_Limit         False

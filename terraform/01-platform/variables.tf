@@ -22,5 +22,6 @@ variable "chart_versions" {
     ingress_nginx         = "4.15.1"
     opensearch            = "3.11.0"
     opensearch_dashboards = "3.10.0"
+    fluent_bit            = "0.59.1"
   }
 }
