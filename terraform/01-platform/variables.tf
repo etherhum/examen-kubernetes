@@ -15,6 +15,7 @@ variable "chart_versions" {
   description = "Versions des charts Helm."
   type        = map(string)
   default = {
-    sealed_secrets = "2.22.0"
+    sealed_secrets        = "2.22.0"
+    kube_prometheus_stack = "97.3.1"
   }
 }

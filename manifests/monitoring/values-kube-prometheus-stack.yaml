@@ -1,0 +1,49 @@
+# Valeurs adaptées à un cluster Minikube à un seul nœud.
+
+# Minikube n'expose pas les métriques de ces composants du control plane :
+# sans cela, leurs alertes resteraient actives en permanence.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 2d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  # Compte admin fourni par un SealedSecret, pas par une valeur en clair
+  admin:
+    existingSecret: grafana-admin
+  # Charge les dashboards des ConfigMaps portant le label grafana_dashboard
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
