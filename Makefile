@@ -1,0 +1,25 @@
+# Point d'entrée du projet. `make help` liste les commandes.
+PROFILE ?= examen-k8s
+export PROFILE
+KUBECTL := kubectl --context $(PROFILE)
+
+.DEFAULT_GOAL := help
+.PHONY: help cluster images platform status destroy
+
+help: ## Affiche cette aide
+	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+cluster: ## Crée le cluster Minikube dédié
+	./scripts/cluster.sh
+
+images: ## Construit les images et les charge dans Minikube
+	./scripts/images.sh
+
+platform: ## Couche 1 : namespaces, opérateurs et charts Helm
+	./scripts/terraform.sh 01-platform
+
+status: ## État des pods des namespaces du projet
+	@$(KUBECTL) get pods -A | grep -v kube-system
+
+destroy: ## Supprime le cluster Minikube du projet
+	minikube delete --profile $(PROFILE)

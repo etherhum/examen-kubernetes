@@ -40,3 +40,15 @@ Thumbs.db
 # Kubernetes manifests (générés par les élèves)
 kubernetes/
 
+# --- Ajouts du projet ---
+# Le dossier kubernetes/ est ignoré ci-dessus par le sujet : les manifests sont donc dans manifests/
+
+# Terraform : le state n'est jamais versionné
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Clé privée Sealed Secrets : transmise au correcteur en privé, jamais versionnée
+secrets/
