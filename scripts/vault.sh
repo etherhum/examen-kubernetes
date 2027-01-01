@@ -27,3 +27,15 @@ TF_VAR_db_ca="$(read_secret cockroachdb-node 'ca\.crt')"
 export TF_VAR_db_admin_password TF_VAR_db_ca
 
 ./scripts/terraform.sh 02-vault "$@"
+
+# En mode dev, un redémarrage de Vault crée une nouvelle CA. Si le certificat en place
+# ne vient plus d'elle, supprimer son Secret suffit : cert-manager le redemande.
+pem="$(mktemp -d)"
+trap 'kill "$forward" 2>/dev/null || true; rm -rf "$pem"' EXIT
+if curl -fs "$VAULT_ADDR/v1/pki/ca/pem" -o "$pem/ca.pem" &&
+  kc get secret app-localhost-tls -n todolist -o jsonpath='{.data.tls\.crt}' 2>/dev/null |
+  base64 -d >"$pem/app.pem" && [ -s "$pem/app.pem" ] &&
+  ! openssl verify -CAfile "$pem/ca.pem" "$pem/app.pem" >/dev/null 2>&1; then
+  echo "CA de Vault renouvelée : nouveau certificat demandé."
+  kc delete secret app-localhost-tls -n todolist
+fi

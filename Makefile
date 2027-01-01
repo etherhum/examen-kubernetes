@@ -4,10 +4,12 @@ export PROFILE
 KUBECTL := kubectl --context $(PROFILE)
 
 .DEFAULT_GOAL := help
-.PHONY: help cluster images key platform vault app status destroy
+.PHONY: help up cluster images key platform vault app validate tunnel status destroy
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+up: cluster images key platform vault app ## Déploie tout, du cluster à l'application
 
 cluster: ## Crée le cluster Minikube dédié
 	./scripts/cluster.sh
@@ -20,12 +22,19 @@ key: ## Installe la clé de déchiffrement Sealed Secrets dans le cluster
 
 platform: ## Couche 1 : namespaces, opérateurs et charts Helm
 	./scripts/terraform.sh 01-platform
+	$(KUBECTL) rollout status deploy/ingress-nginx-controller -n ingress-nginx --timeout=180s
 
 vault: ## Couche 2 : configuration de Vault
 	./scripts/vault.sh
 
 app: ## Couche 3 : application
 	./scripts/terraform.sh 03-app
+
+validate: ## Vérifie les points de validation du sujet
+	./scripts/validate.sh
+
+tunnel: ## Expose https://app.localhost (demande le mot de passe administrateur)
+	sudo -E minikube tunnel --profile $(PROFILE)
 
 status: ## État des pods des namespaces du projet
 	@$(KUBECTL) get pods -A | grep -v kube-system
