@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: todolist
+  labels:
+    app: frontend
+data:
+  # Vide : le navigateur appelle l'API en chemin relatif, via l'Ingress.
+  # Vite fige cette valeur au build de l'image ; elle est ici pour documenter le choix.
+  VITE_API_BASE_URL: ""
+  # Remplacé par envsubst dans la configuration Nginx au démarrage
+  BACKEND_URL: http://backend:8000

@@ -1,0 +1,10 @@
+# Moindre privilège : /api/test-pod a seulement besoin de créer des pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-creator
+  namespace: todolist
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create"]

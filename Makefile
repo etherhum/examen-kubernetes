@@ -4,7 +4,7 @@ export PROFILE
 KUBECTL := kubectl --context $(PROFILE)
 
 .DEFAULT_GOAL := help
-.PHONY: help cluster images platform status destroy
+.PHONY: help cluster images platform app status destroy
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -17,6 +17,9 @@ images: ## Construit les images et les charge dans Minikube
 
 platform: ## Couche 1 : namespaces, opérateurs et charts Helm
 	./scripts/terraform.sh 01-platform
+
+app: ## Couche 3 : application
+	./scripts/terraform.sh 03-app
 
 status: ## État des pods des namespaces du projet
 	@$(KUBECTL) get pods -A | grep -v kube-system
