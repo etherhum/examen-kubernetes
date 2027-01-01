@@ -1,0 +1,35 @@
+# Cluster CockroachDB géré par l'opérateur (CRD CrdbCluster).
+# L'opérateur crée le StatefulSet, les Services, les certificats TLS et les PVC.
+apiVersion: crdb.cockroachlabs.com/v1alpha1
+kind: CrdbCluster
+metadata:
+  name: cockroachdb
+  namespace: db
+spec:
+  # 3 nœuds : minimum pour que le quorum Raft survive à la perte d'un pod
+  nodes: 3
+  # Dernière branche LTS utilisable sans licence : à partir de la v24.3,
+  # un cluster multi-nœuds sans licence est bridé au bout de 7 jours.
+  cockroachDBVersion: v24.1.34
+  # TLS activé : l'authentification par mot de passe, dont Vault a besoin,
+  # n'existe pas sur un cluster en mode "insecure".
+  tlsEnabled: true
+  dataStore:
+    # Un PersistentVolumeClaim par nœud
+    pvc:
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi
+        volumeMode: Filesystem
+  cache: 128MiB
+  maxSQLMemory: 128MiB
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
